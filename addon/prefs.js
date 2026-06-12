@@ -1,2 +1,4 @@
 pref("enable", true);
-pref("input", "This is input");
+pref("apiKey", "");
+pref("voice", "Zephyr");
+pref("model", "gemini-3.1-flash-live-preview");

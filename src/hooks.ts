@@ -8,6 +8,7 @@ import {
 import { getString, initLocale } from "./utils/locale";
 import { registerPrefsScripts } from "./modules/preferenceScript";
 import { createZToolkit } from "./utils/ztoolkit";
+import { PaperTalkManager } from "./modules/paperTalk";
 
 async function onStartup() {
   await Promise.all([
@@ -17,6 +18,9 @@ async function onStartup() {
   ]);
 
   initLocale();
+
+  // Initialize Paper Talk sidebar panel
+  PaperTalkManager.init();
 
   BasicExampleFactory.registerPrefs();
 
@@ -99,6 +103,7 @@ async function onMainWindowUnload(win: Window): Promise<void> {
 }
 
 function onShutdown(): void {
+  PaperTalkManager.shutdown();
   ztoolkit.unregisterAll();
   addon.data.dialog?.window?.close();
   // Remove addon object

@@ -1,5 +1,5 @@
-pref-title = 插件模板设置示例
-pref-enable =
-    .label = 开启
-pref-input = 输入
+pref-title = Paper Talk 设置
+pref-apiKey = Gemini API Key
+pref-model = Gemini 模型
+pref-voice = 语音角色
 pref-help = { $name } Build { $version } { $time }
