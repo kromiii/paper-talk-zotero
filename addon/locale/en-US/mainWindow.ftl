@@ -1,18 +1,7 @@
-item-section-example1-head-text =
-    .label = Plugin Template: Item Info
-item-section-example1-sidenav-tooltip =
-    .tooltiptext = This is Plugin Template section (item info)
-item-section-example2-head-text =
-    .label = Plugin Template: Reader [{$status}]
-item-section-example2-sidenav-tooltip =
-    .tooltiptext = This is Plugin Template section (reader)
-item-section-example2-button-tooltip =
-    .tooltiptext = Unregister this section
-item-info-row-example-label = Example Row
-
 papertalk-section-head-text =
     .label = Paper Talk [{$status}]
 papertalk-section-sidenav-tooltip =
     .tooltiptext = Talk to your paper using Gemini Live
 papertalk-section-button-tooltip =
     .tooltiptext = Close Paper Talk
+
