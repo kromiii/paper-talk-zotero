@@ -44,7 +44,7 @@ export class PaperTalkManager {
                 const h1Match = text.match(/<h1>(.*?)<\/h1>/i);
                 const title = titleMatch ? titleMatch[1] : "No title";
                 const h1 = h1Match ? h1Match[1] : "No h1";
-                PaperTalkManager.logMessage("system", `[Debug HTML Error] Title: "${title}", Header: "${h1}"`);
+                Zotero.debug(`[Paper Talk] [HTML Error] Title: "${title}", Header: "${h1}"`);
               }
               
               // Normalise the event data to string so that the SDK parser processes it as string
@@ -70,7 +70,7 @@ export class PaperTalkManager {
               };
               listener(customEvent);
             } catch (e) {
-              PaperTalkManager.logMessage("system", `[Debug] Failed to read blob text: ${e}`);
+              Zotero.debug(`[Paper Talk] Failed to read blob text: ${e}`);
               listener(event);
             }
           } else {
@@ -80,13 +80,13 @@ export class PaperTalkManager {
                 const h1Match = data.match(/<h1>(.*?)<\/h1>/i);
                 const title = titleMatch ? titleMatch[1] : "No title";
                 const h1 = h1Match ? h1Match[1] : "No h1";
-                PaperTalkManager.logMessage("system", `[Debug HTML Error] Title: "${title}", Header: "${h1}"`);
+                Zotero.debug(`[Paper Talk] [HTML Error] Title: "${title}", Header: "${h1}"`);
               }
             }
             listener(event);
           }
         } catch (err: any) {
-          PaperTalkManager.logMessage("system", `[Debug] Error in wrapped listener: ${err.message || err}`);
+          Zotero.debug(`[Paper Talk] Error in wrapped listener: ${err.message || err}`);
           listener(event);
         }
       };
@@ -99,7 +99,7 @@ export class PaperTalkManager {
 
       constructor(url: string, protocols?: string | string[]) {
         super(url, protocols);
-        PaperTalkManager.logMessage("system", `[Debug] Connecting to WebSocket...`);
+        Zotero.debug(`[Paper Talk] Connecting to WebSocket...`);
 
         // Override addEventListener to inject wrapper
         this.addEventListener = function (type: string, listener: any, options?: any) {
@@ -614,12 +614,12 @@ export class PaperTalkManager {
     try {
       // Print keys of incoming message to inspect structural naming
       const keys = Object.keys(msg || {}).join(", ");
-      this.logMessage("system", `[Msg Debug] keys: ${keys}`);
+      Zotero.debug(`[Paper Talk] [Msg Debug] keys: ${keys}`);
       
       const sc = msg.serverContent || msg.ServerContent || (msg.setupComplete ? msg : null);
       if (sc) {
         const scKeys = Object.keys(sc).join(", ");
-        this.logMessage("system", `[Msg Debug] content keys: ${scKeys}`);
+        Zotero.debug(`[Paper Talk] [Msg Debug] content keys: ${scKeys}`);
       }
 
       // Support both camelCase and PascalCase (e.g., serverContent vs ServerContent)
@@ -693,8 +693,8 @@ export class PaperTalkManager {
       const currentTime = audioCtx.currentTime;
       const startTime = Math.max(currentTime, this.nextPlayTime);
 
-      // Print metrics to chat window
-      this.logMessage("system", `[Play Debug] state=${audioCtx.state} (suspendedBefore=${wasSuspended}), samples=${float32Data.length}, maxAmp=${maxVal.toFixed(4)}, curTime=${currentTime.toFixed(3)}, startTime=${startTime.toFixed(3)}`);
+      // Print metrics to debug log
+      Zotero.debug(`[Paper Talk] [Play Debug] state=${audioCtx.state} (suspendedBefore=${wasSuspended}), samples=${float32Data.length}, maxAmp=${maxVal.toFixed(4)}, curTime=${currentTime.toFixed(3)}, startTime=${startTime.toFixed(3)}`);
 
       const audioBuffer = audioCtx.createBuffer(1, float32Data.length, 24000);
       
