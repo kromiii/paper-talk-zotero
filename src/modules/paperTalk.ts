@@ -216,25 +216,13 @@ export class PaperTalkManager {
         icon: `chrome://${addon.data.config.addonRef}/content/icons/favicon@0.5x.png`,
       },
       bodyXHTML: `
-        <html:div class="papertalk-container" style="width: 100%; min-height: 420px; display: flex; flex-direction: column; box-sizing: border-box;">
-          <html:div class="pt-status-bar">
-            <html:span id="pt-status-dot" class="pt-status-dot disconnected"></html:span>
-            <html:span id="pt-status-text" class="pt-status-text">Disconnected</html:span>
-          </html:div>
-          <html:div class="pt-visualizer-container">
-            <html:canvas id="pt-canvas" class="pt-canvas" width="280" height="80"></html:canvas>
-          </html:div>
+        <html:div class="papertalk-container">
+          <html:link rel="stylesheet" href="chrome://${addon.data.config.addonRef}/content/zoteroPane.css"/>
           <html:div class="pt-controls">
-            <html:button id="pt-btn-toggle" class="pt-btn pt-btn-connect">
+            <html:button id="pt-btn-toggle" class="pt-btn pt-btn-disconnected">
               <html:span id="pt-btn-icon">🎙️</html:span>
               <html:span id="pt-btn-label">Start Chat</html:span>
             </html:button>
-          </html:div>
-          <html:div class="pt-transcript-container" style="flex-grow: 1; display: flex; flex-direction: column;">
-            <html:div class="pt-transcript-header">Live Transcript</html:div>
-            <html:div id="pt-transcript-log" class="pt-transcript-log">
-              <html:div class="pt-message pt-msg-system">Welcome to Paper Talk. Click "Start Chat" to speak with the paper.</html:div>
-            </html:div>
           </html:div>
         </html:div>
       `,
@@ -269,6 +257,9 @@ export class PaperTalkManager {
     setL10nArgs: (args: string) => void,
   ) {
     this.activeBody = body;
+    setL10nArgs(
+      JSON.stringify({ status: this.isConnected ? "Live" : "Offline" }),
+    );
     const canvas = body.querySelector("#pt-canvas") as HTMLCanvasElement;
     if (
       canvas &&
@@ -324,12 +315,14 @@ export class PaperTalkManager {
     }
 
     if (btn) {
+      btn.className = `pt-btn pt-btn-${state}`;
       if (state === "disconnected") {
-        btn.className = "pt-btn pt-btn-connect";
         if (btnIcon) btnIcon.textContent = "🎙️";
         if (btnLabel) btnLabel.textContent = "Start Chat";
+      } else if (state === "connecting") {
+        if (btnIcon) btnIcon.textContent = "⏳";
+        if (btnLabel) btnLabel.textContent = "Connecting...";
       } else {
-        btn.className = "pt-btn pt-btn-disconnect";
         if (btnIcon) btnIcon.textContent = "🛑";
         if (btnLabel) btnLabel.textContent = "Stop Chat";
       }
@@ -411,6 +404,9 @@ export class PaperTalkManager {
     setL10nArgs: (args: string) => void,
   ) {
     this.activeBody = body;
+    const doc = body.ownerDocument;
+    const win = (doc && doc.defaultView) || Zotero.getMainWindow();
+
     let apiKey = getPref("apiKey");
     const model = getPref("model") || "gemini-3.1-flash-live-preview";
     const voice = getPref("voice") || "Zephyr";
@@ -419,10 +415,10 @@ export class PaperTalkManager {
       "You are a helpful academic research assistant. You are talking to the user via voice about the research paper they are currently reading in Zotero. The full text of the paper has been provided as the initial context. Use the provided tools to get their selected text or find the current page number when they ask about what they are currently looking at.";
 
     if (!apiKey) {
-      this.logMessage(
-        "system",
-        "Error: Gemini API Key is missing. Please go to Zotero Preferences -> Paper Talk Settings to set it.",
-      );
+      const errorMsg =
+        "Error: Gemini API Key is missing. Please go to Zotero Preferences -> Paper Talk Settings to set it.";
+      this.logMessage("system", errorMsg);
+      win.alert(errorMsg);
       return;
     }
 
@@ -431,8 +427,6 @@ export class PaperTalkManager {
     this.updateUIState("connecting", "Connecting...");
 
     // Initialize AudioContext and request microphone access inside user click handler context
-    const doc = body.ownerDocument;
-    const win = (doc && doc.defaultView) || Zotero.getMainWindow();
     try {
       this.logMessage("system", "Requesting microphone access...");
       const audioCtx = new (
@@ -449,9 +443,11 @@ export class PaperTalkManager {
         await audioCtx.resume();
       }
     } catch (e: any) {
-      this.logMessage("system", `Microphone Access Failed: ${e.message || e}`);
+      const errorMsg = `Microphone Access Failed: ${e.message || e}`;
+      this.logMessage("system", errorMsg);
       this.updateUIState("disconnected", "Disconnected");
       this.stopAudioCapture();
+      win.alert(errorMsg);
       return;
     }
 
@@ -468,9 +464,11 @@ export class PaperTalkManager {
         `Extracted ${this.currentPdfText.length} characters of paper content.`,
       );
     } catch (e: any) {
-      this.logMessage("system", `Extraction Failed: ${e.message || e}`);
+      const errorMsg = `Extraction Failed: ${e.message || e}`;
+      this.logMessage("system", errorMsg);
       this.updateUIState("disconnected", "Disconnected");
       this.stopAudioCapture();
+      win.alert(errorMsg);
       return;
     }
 
@@ -549,6 +547,7 @@ export class PaperTalkManager {
             Zotero.debug(`[Paper Talk] SDK Error: ${msg}`);
             this.logMessage("system", `Live API session error: ${msg}`);
             this.disconnect();
+            win.alert(`Live API session error: ${msg}`);
           },
         },
       });
@@ -581,10 +580,12 @@ export class PaperTalkManager {
       // Start Audio Context & Capture
       this.startAudioCapture();
     } catch (e: any) {
-      this.logMessage("system", `Connection failed: ${e.message || e}`);
+      const errorMsg = `Connection failed: ${e.message || e}`;
+      this.logMessage("system", errorMsg);
       this.updateUIState("disconnected", "Disconnected");
       this.isConnected = false;
       this.stopAudioCapture();
+      win.alert(errorMsg);
       return;
     }
   }

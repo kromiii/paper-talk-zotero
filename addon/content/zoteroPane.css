@@ -1,229 +1,150 @@
-/* Paper Talk for Zotero Sidebar Styling */
+/* Paper Talk for Zotero - Minimal Sidebar Styling */
 
 .papertalk-container {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  justify-content: center;
   box-sizing: border-box;
   width: 100%;
-  height: 100%;
-  min-height: 350px;
-  max-height: 600px;
-  padding: 14px;
-  background: radial-gradient(circle at top left, #1a1625, #0d0b11);
-  color: #e0dcf0;
+  padding: 20px 16px; /* Generous vertical and horizontal margins */
+  background: transparent;
   font-family:
     -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
     sans-serif;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
-  overflow: hidden;
 }
 
-/* Status Bar */
-.pt-status-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
-  margin-bottom: 12px;
-}
-
-.pt-status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  transition: all 0.3s ease;
-}
-
-.pt-status-dot.disconnected {
-  background-color: #ff4d4f;
-  box-shadow: 0 0 8px #ff4d4f;
-}
-
-.pt-status-dot.connecting {
-  background-color: #faad14;
-  box-shadow: 0 0 8px #faad14;
-  animation: pt-pulse 1s infinite alternate;
-}
-
-.pt-status-dot.connected {
-  background-color: #52c41a;
-  box-shadow: 0 0 8px #52c41a;
-}
-
-.pt-status-dot.listening {
-  background-color: #1890ff;
-  box-shadow: 0 0 10px #1890ff;
-  animation: pt-pulse 0.8s infinite alternate;
-}
-
-.pt-status-dot.speaking {
-  background-color: #722ed1;
-  box-shadow: 0 0 10px #722ed1;
-  animation: pt-pulse 0.6s infinite alternate;
-}
-
-@keyframes pt-pulse {
-  0% {
-    transform: scale(1);
-    opacity: 0.6;
-  }
-  100% {
-    transform: scale(1.3);
-    opacity: 1;
-  }
-}
-
-.pt-status-text {
-  color: #a39bb8;
-}
-
-/* Visualizer Canvas */
-.pt-visualizer-container {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  background: rgba(0, 0, 0, 0.25);
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.03);
-  padding: 4px;
-  margin-bottom: 12px;
-  height: 80px;
-}
-
-.pt-canvas {
-  width: 100%;
-  height: 100%;
-  background: transparent;
-  display: block;
-}
-
-/* Control Buttons */
+/* Control Buttons Container */
 .pt-controls {
   display: flex;
   justify-content: center;
-  margin-bottom: 12px;
+  align-items: center;
+  width: 100%;
 }
 
+/* Base Button Styling - Pill Shape */
 .pt-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  padding: 10px 16px;
-  border-radius: 6px;
-  font-size: 13px;
+  max-width: 240px; /* Perfectly balanced width */
+  padding: 12px 24px; /* Roomy padding for a premium click target */
+  border-radius: 24px; /* Sleek pill shape */
+  font-size: 13.5px;
   font-weight: 600;
+  letter-spacing: 0.2px;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.pt-btn-connect {
-  background: linear-gradient(135deg, #6236ff, #9b51e0);
   color: white;
-  box-shadow: 0 4px 12px rgba(98, 54, 255, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-sizing: border-box;
+  outline: none;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.pt-btn-connect:hover {
-  background: linear-gradient(135deg, #744cff, #a866eb);
-  box-shadow: 0 4px 16px rgba(98, 54, 255, 0.45);
+.pt-btn:active {
+  transform: scale(0.96);
+}
+
+/* Disconnected State - Deep Indigo to Violet Gradient */
+.pt-btn-disconnected {
+  background: linear-gradient(135deg, #4f46e5, #7c3aed);
+  box-shadow:
+    0 4px 14px rgba(99, 102, 241, 0.3),
+    0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.pt-btn-disconnected:hover {
+  background: linear-gradient(135deg, #5a52e6, #8b4bf0);
+  box-shadow:
+    0 6px 18px rgba(99, 102, 241, 0.45),
+    0 2px 6px rgba(0, 0, 0, 0.1);
   transform: translateY(-1px);
 }
 
-.pt-btn-connect:active {
-  transform: translateY(1px);
+/* Connecting State - Warm Amber to Orange Gradient */
+.pt-btn-connecting {
+  background: linear-gradient(135deg, #d97706, #ea580c);
+  border-color: rgba(255, 255, 255, 0.2);
+  animation: pt-pulse-connecting 1.4s infinite alternate
+    cubic-bezier(0.4, 0, 0.6, 1);
 }
 
-.pt-btn-disconnect {
-  background: rgba(255, 77, 79, 0.15);
-  color: #ff7875;
-  border: 1px solid rgba(255, 77, 79, 0.3);
+/* Connected State - Emerald Green Gradient */
+.pt-btn-connected {
+  background: linear-gradient(135deg, #059669, #10b981);
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.25);
 }
 
-.pt-btn-disconnect:hover {
-  background: rgba(255, 77, 79, 0.25);
-  box-shadow: 0 0 10px rgba(255, 77, 79, 0.2);
+.pt-btn-connected:hover {
+  background: linear-gradient(135deg, #047857, #059669);
+  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.35);
+  transform: translateY(-1px);
 }
 
-/* Live Caption Transcript Log */
-.pt-transcript-container {
-  display: flex;
-  flex-direction: column;
-  flex-grow: 1;
-  background: rgba(0, 0, 0, 0.2);
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.04);
-  overflow: hidden;
-  height: 180px;
+/* Listening State - Deep Blue to Sky Cyan Gradient (Mic Active) */
+.pt-btn-listening {
+  background: linear-gradient(135deg, #0284c7, #06b6d4);
+  border-color: rgba(255, 255, 255, 0.25);
+  animation: pt-pulse-listening 1.2s infinite alternate
+    cubic-bezier(0.4, 0, 0.6, 1);
 }
 
-.pt-transcript-header {
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: #837a9a;
-  letter-spacing: 0.8px;
-  padding: 6px 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-  background: rgba(255, 255, 255, 0.01);
+.pt-btn-listening:hover {
+  background: linear-gradient(135deg, #0369a1, #0891b2);
+  transform: translateY(-1px);
 }
 
-.pt-transcript-log {
-  flex-grow: 1;
-  overflow-y: auto;
-  padding: 8px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: 12px;
-  line-height: 1.4;
+/* Speaking State - Purple to Vibrant Pink Gradient (AI Output Active) */
+.pt-btn-speaking {
+  background: linear-gradient(135deg, #9333ea, #db2777);
+  border-color: rgba(255, 255, 255, 0.25);
+  animation: pt-pulse-speaking 0.9s infinite alternate
+    cubic-bezier(0.4, 0, 0.6, 1);
 }
 
-/* Message Bubbles */
-.pt-message {
-  padding: 6px 10px;
-  border-radius: 6px;
-  max-width: 90%;
-  animation: pt-fade-in 0.25s ease-out;
+.pt-btn-speaking:hover {
+  background: linear-gradient(135deg, #7e22ce, #c2185b);
+  transform: translateY(-1px);
 }
 
-@keyframes pt-fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
+/* Elegant Soft Glow Animations */
+@keyframes pt-pulse-connecting {
+  0% {
+    box-shadow:
+      0 0 4px rgba(234, 88, 12, 0.2),
+      0 2px 4px rgba(0, 0, 0, 0.05);
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+  100% {
+    box-shadow:
+      0 0 16px rgba(234, 88, 12, 0.6),
+      0 4px 8px rgba(234, 88, 12, 0.15);
   }
 }
 
-.pt-msg-system {
-  background: rgba(255, 255, 255, 0.03);
-  color: #a39bb8;
-  border-left: 2px solid #6236ff;
-  align-self: center;
-  font-size: 11px;
-  width: 95%;
-  box-sizing: border-box;
+@keyframes pt-pulse-listening {
+  0% {
+    box-shadow:
+      0 0 4px rgba(6, 182, 212, 0.2),
+      0 2px 4px rgba(0, 0, 0, 0.05);
+  }
+  100% {
+    box-shadow:
+      0 0 20px rgba(6, 182, 212, 0.7),
+      0 4px 10px rgba(6, 182, 212, 0.25);
+  }
 }
 
-.pt-msg-user {
-  background: rgba(98, 54, 255, 0.15);
-  color: #dfd8ff;
-  align-self: flex-end;
-  border-bottom-right-radius: 2px;
-}
-
-.pt-msg-model {
-  background: rgba(255, 255, 255, 0.05);
-  color: #e0dcf0;
-  align-self: flex-start;
-  border-bottom-left-radius: 2px;
+@keyframes pt-pulse-speaking {
+  0% {
+    box-shadow:
+      0 0 4px rgba(219, 39, 119, 0.2),
+      0 2px 4px rgba(0, 0, 0, 0.05);
+  }
+  100% {
+    box-shadow:
+      0 0 20px rgba(219, 39, 119, 0.7),
+      0 4px 10px rgba(219, 39, 119, 0.25);
+  }
 }
