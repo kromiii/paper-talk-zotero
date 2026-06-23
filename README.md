@@ -56,7 +56,7 @@ _(Above: The Paper Talk sidebar section within Zotero's PDF Reader)_
    - **System Prompt**: Customize the instructions for the AI research assistant.
 4. Close preferences.
 
-![Paper Talk Preferences Settings Screen](insert imag lalter)
+<img width="482" height="273" alt="image" src="https://github.com/user-attachments/assets/779b10f5-5d07-41c1-bfba-13b5b747aad4" />
 
 ### 4. How to Use
 
