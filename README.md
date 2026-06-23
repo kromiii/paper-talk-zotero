@@ -14,7 +14,7 @@ With this plugin, you can talk to an AI research assistant naturally via your mi
 
 ![Paper Talk Sidebar Interface](insert imag lalter)
 
-*(Above: The Paper Talk sidebar section within Zotero's PDF Reader)*
+_(Above: The Paper Talk sidebar section within Zotero's PDF Reader)_
 
 ---
 
@@ -33,6 +33,7 @@ With this plugin, you can talk to an AI research assistant naturally via your mi
 ## 🚀 Quick Start
 
 ### 1. Requirements
+
 - **Zotero 7** (Beta or stable)
 - **Node.js** & **npm** (for development build)
 - A **Gemini API Key** (from [Google AI Studio](https://aistudio.google.com/))
@@ -64,9 +65,9 @@ With this plugin, you can talk to an AI research assistant naturally via your mi
 3. Click the **Start Chat** button.
 4. Allow microphone access when prompted.
 5. Once the visualizer transitions to **Listening**, begin speaking!
-   - *Example query: "Can you summarize the main contribution of this paper?"*
-   - *Example query: "What does the highlighted text mean?" (Highlight some text before speaking)*
-   - *Example query: "Explain the formula on this page." (The AI will know which page you are on)*
+   - _Example query: "Can you summarize the main contribution of this paper?"_
+   - _Example query: "What does the highlighted text mean?" (Highlight some text before speaking)_
+   - _Example query: "Explain the formula on this page." (The AI will know which page you are on)_
 6. Click **Stop Chat** at any time to end the session.
 
 ---
@@ -76,6 +77,7 @@ With this plugin, you can talk to an AI research assistant naturally via your mi
 If you want to modify or compile the plugin from source, follow these steps:
 
 ### Setup
+
 1. Clone this repository:
    ```bash
    git clone https://github.com/kromiii/paper-talk-zotero.git
@@ -92,6 +94,7 @@ If you want to modify or compile the plugin from source, follow these steps:
 4. Edit `.env` to set the correct paths to your Zotero binary (especially for development profile launching).
 
 ### Available Commands
+
 - **`npm run start`**: Compiles the plugin and launches Zotero with a development profile. Supports hot reloading! Any source file changes will automatically rebuild and reload the extension.
 - **`npm run build`**: Compiles the code and packages the extension into an `.xpi` file in `.scaffold/build/`.
 - **`npm run lint:check`**: Run Prettier and ESLint check.
@@ -101,7 +104,9 @@ If you want to modify or compile the plugin from source, follow these steps:
 ---
 
 ## 🤝 Acknowledgements
+
 This plugin was scaffolded and developed using the excellent [zotero-plugin-template](https://github.com/windingwind/zotero-plugin-template) by [@windingwind](https://github.com/windingwind).
 
 ## 📄 License
+
 This project is licensed under the **GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)**. See the [LICENSE](file:///Users/kuromiya/ghq/github.com/kromiii/paper-talk-zotero/LICENSE) file for details.
