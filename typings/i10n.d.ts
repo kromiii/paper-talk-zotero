@@ -3,6 +3,9 @@
 /* eslint-disable */
 // @ts-nocheck
 export type FluentMessageId =
+  | 'btn-connecting'
+  | 'btn-start'
+  | 'btn-stop'
   | 'papertalk-section-button-tooltip'
   | 'papertalk-section-head-text'
   | 'papertalk-section-sidenav-tooltip'
@@ -11,4 +14,8 @@ export type FluentMessageId =
   | 'pref-model'
   | 'pref-systemPrompt'
   | 'pref-voice'
-  | 'prefs-title';
+  | 'prefs-title'
+  | 'status-connected'
+  | 'status-disconnected'
+  | 'status-listening'
+  | 'status-speaking';

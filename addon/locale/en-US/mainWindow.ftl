@@ -5,3 +5,11 @@ papertalk-section-sidenav-tooltip =
 papertalk-section-button-tooltip =
     .tooltiptext = Close Paper Talk
 
+btn-start = Start Chat
+btn-stop = Stop Chat
+btn-connecting = Connecting...
+status-listening = Listening
+status-speaking = Speaking
+status-connected = Connected
+status-disconnected = Disconnected
+

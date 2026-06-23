@@ -1,5 +1,4 @@
 import { getString, initLocale } from "./utils/locale";
-import { registerPrefsScripts } from "./modules/preferenceScript";
 import { createZToolkit } from "./utils/ztoolkit";
 import { PaperTalkManager } from "./modules/paperTalk";
 
@@ -68,33 +67,10 @@ async function onNotify(
   ztoolkit.log("notify", event, type, ids, extraData);
 }
 
-/**
- * This function is just an example of dispatcher for Preference UI events.
- * Any operations should be placed in a function to keep this funcion clear.
- * @param type event type
- * @param data event data
- */
 async function onPrefsEvent(type: string, data: { [key: string]: any }) {
-  switch (type) {
-    case "load":
-      registerPrefsScripts(data.window);
-      break;
-    default:
-      return;
-  }
+  // Reserved for future preference UI event handling
+  return;
 }
-
-function onShortcuts(type: string) {
-  // Add shortcut keys handlers if needed
-}
-
-function onDialogEvents(type: string) {
-  // Add dialog events handlers if needed
-}
-
-// Add your hooks here. For element click, etc.
-// Keep in mind hooks only do dispatch. Don't add code that does real jobs in hooks.
-// Otherwise the code would be hard to read and maintain.
 
 export default {
   onStartup,
@@ -103,6 +79,4 @@ export default {
   onMainWindowUnload,
   onNotify,
   onPrefsEvent,
-  onShortcuts,
-  onDialogEvents,
 };
