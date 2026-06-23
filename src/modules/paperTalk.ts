@@ -16,16 +16,144 @@ export class PaperTalkManager {
   private static activeBody: HTMLElement | null = null;
 
   static init() {
-    if (this.sectionRegistered) return;
-
     // Polyfill web APIs from main window into the XPCOM sandbox global scope
     const win = Zotero.getMainWindow();
     const global = globalThis as any;
-    if (!global.WebSocket) global.WebSocket = win.WebSocket;
+    
+    // Debug wrapper for WebSocket to intercept and parse HTML errors, and safely normalize cross-context Blob messages to string JSON data to fix instanceof checks in Gecko
+    const OriginalWebSocket = win.WebSocket;
+
+    const wrapWebSocketListener = (listener: any) => {
+      if (!listener) return listener;
+      return async (event: any) => {
+        try {
+          let data = event.data;
+          const isBlob = data && (
+            data instanceof win.Blob || 
+            data instanceof Blob || 
+            Object.prototype.toString.call(data) === "[object Blob]" ||
+            (typeof data === "object" && typeof data.text === "function")
+          );
+
+          if (isBlob) {
+            try {
+              const text = await data.text();
+              
+              if (text.trim().startsWith("<")) {
+                const titleMatch = text.match(/<title>(.*?)<\/title>/i);
+                const h1Match = text.match(/<h1>(.*?)<\/h1>/i);
+                const title = titleMatch ? titleMatch[1] : "No title";
+                const h1 = h1Match ? h1Match[1] : "No h1";
+                PaperTalkManager.logMessage("system", `[Debug HTML Error] Title: "${title}", Header: "${h1}"`);
+              }
+              
+              // Normalise the event data to string so that the SDK parser processes it as string
+              // Use a plain object to avoid XrayWrapper restrictions when constructing new MessageEvent
+              const customEvent = {
+                type: event.type || "message",
+                data: text,
+                origin: event.origin || "",
+                lastEventId: event.lastEventId || "",
+                source: event.source || null,
+                ports: event.ports || [],
+                target: event.target || null,
+                currentTarget: event.currentTarget || null,
+                bubbles: event.bubbles || false,
+                cancelable: event.cancelable || false,
+                defaultPrevented: event.defaultPrevented || false,
+                eventPhase: event.eventPhase || 0,
+                isTrusted: event.isTrusted || false,
+                timeStamp: event.timeStamp || Date.now(),
+                preventDefault: () => {},
+                stopPropagation: () => {},
+                stopImmediatePropagation: () => {}
+              };
+              listener(customEvent);
+            } catch (e) {
+              PaperTalkManager.logMessage("system", `[Debug] Failed to read blob text: ${e}`);
+              listener(event);
+            }
+          } else {
+            if (typeof data === "string") {
+              if (data.trim().startsWith("<")) {
+                const titleMatch = data.match(/<title>(.*?)<\/title>/i);
+                const h1Match = data.match(/<h1>(.*?)<\/h1>/i);
+                const title = titleMatch ? titleMatch[1] : "No title";
+                const h1 = h1Match ? h1Match[1] : "No h1";
+                PaperTalkManager.logMessage("system", `[Debug HTML Error] Title: "${title}", Header: "${h1}"`);
+              }
+            }
+            listener(event);
+          }
+        } catch (err: any) {
+          PaperTalkManager.logMessage("system", `[Debug] Error in wrapped listener: ${err.message || err}`);
+          listener(event);
+        }
+      };
+    };
+
+    class DebugWebSocket extends OriginalWebSocket {
+      private _onmessage: any = null;
+      private _onmessageWrapped: any = null;
+      private wrappedListeners = new Map();
+
+      constructor(url: string, protocols?: string | string[]) {
+        super(url, protocols);
+        PaperTalkManager.logMessage("system", `[Debug] Connecting to WebSocket...`);
+
+        // Override addEventListener to inject wrapper
+        this.addEventListener = function (type: string, listener: any, options?: any) {
+          if (type === "message") {
+            const wrapped = wrapWebSocketListener(listener);
+            this.wrappedListeners.set(listener, wrapped);
+            return OriginalWebSocket.prototype.addEventListener.call(this, type, wrapped, options);
+          }
+          return OriginalWebSocket.prototype.addEventListener.call(this, type, listener, options);
+        };
+
+        // Override removeEventListener
+        this.removeEventListener = function (type: string, listener: any, options?: any) {
+          if (type === "message") {
+            const wrapped = this.wrappedListeners.get(listener);
+            if (wrapped) {
+              this.wrappedListeners.delete(listener);
+              return OriginalWebSocket.prototype.removeEventListener.call(this, type, wrapped, options);
+            }
+          }
+          return OriginalWebSocket.prototype.removeEventListener.call(this, type, listener, options);
+        };
+
+        // Intercept send
+        const originalSend = this.send;
+        this.send = function (data: any) {
+          return originalSend.call(this, data);
+        };
+      }
+
+      // Handle onmessage property assign
+      get onmessage() {
+        return this._onmessage;
+      }
+      set onmessage(listener) {
+        if (this._onmessageWrapped) {
+          OriginalWebSocket.prototype.removeEventListener.call(this, "message", this._onmessageWrapped);
+        }
+        this._onmessage = listener;
+        if (listener) {
+          this._onmessageWrapped = wrapWebSocketListener(listener);
+          OriginalWebSocket.prototype.addEventListener.call(this, "message", this._onmessageWrapped);
+        } else {
+          this._onmessageWrapped = null;
+        }
+      }
+    }
+    global.WebSocket = DebugWebSocket;
     if (!global.fetch) global.fetch = win.fetch.bind(win);
     if (!global.Headers) global.Headers = win.Headers;
     if (!global.Request) global.Request = win.Request;
     if (!global.Response) global.Response = win.Response;
+
+    if (this.sectionRegistered) return;
 
     Zotero.ItemPaneManager.registerSection({
       paneID: "papertalk-sidebar",
@@ -211,7 +339,7 @@ export class PaperTalkManager {
 
   private static async connect(body: HTMLElement, item: Zotero.Item, setL10nArgs: (args: string) => void) {
     this.activeBody = body;
-    const apiKey = getPref("apiKey");
+    let apiKey = getPref("apiKey");
     const model = getPref("model") || "gemini-3.1-flash-live-preview";
     const voice = getPref("voice") || "Zephyr";
 
@@ -220,9 +348,32 @@ export class PaperTalkManager {
       return;
     }
 
-    this.updateUIState("connecting", "Connecting...");
-    this.logMessage("system", "Extracting PDF full text...");
+    apiKey = apiKey.trim();
 
+    this.updateUIState("connecting", "Connecting...");
+
+    // Initialize AudioContext and request microphone access inside user click handler context
+    const doc = body.ownerDocument;
+    const win = (doc && doc.defaultView) || Zotero.getMainWindow();
+    try {
+      this.logMessage("system", "Requesting microphone access...");
+      const audioCtx = new (win.AudioContext || (win as any).webkitAudioContext)();
+      this.audioCtx = audioCtx;
+      
+      const micStream = await win.navigator.mediaDevices.getUserMedia({ audio: true });
+      this.micStream = micStream;
+      
+      if (audioCtx.state === "suspended") {
+        await audioCtx.resume();
+      }
+    } catch (e: any) {
+      this.logMessage("system", `Microphone Access Failed: ${e.message || e}`);
+      this.updateUIState("disconnected", "Disconnected");
+      this.stopAudioCapture();
+      return;
+    }
+
+    this.logMessage("system", "Extracting PDF full text...");
     try {
       const reader = await addon.data.ztoolkit.Reader.getReader();
       if (!reader) {
@@ -234,6 +385,7 @@ export class PaperTalkManager {
     } catch (e: any) {
       this.logMessage("system", `Extraction Failed: ${e.message || e}`);
       this.updateUIState("disconnected", "Disconnected");
+      this.stopAudioCapture();
       return;
     }
 
@@ -244,7 +396,7 @@ export class PaperTalkManager {
 
       this.isConnected = true;
 
-      const session = await ai.live.connect({
+      const sessionPromise = ai.live.connect({
         model: `models/${model}`,
         config: {
           responseModalities: [Modality.AUDIO],
@@ -285,47 +437,58 @@ export class PaperTalkManager {
             this.updateUIState("connected", "Connected");
             setL10nArgs(JSON.stringify({ status: "Live" }));
             this.logMessage("system", "Connected to Gemini Live API. Starting session...");
-
-            // Send full text context
-            session.sendClientContent({
-              turns: [
-                {
-                  role: "user",
-                  parts: [
-                    {
-                      text: `Here is the full text of the paper we are discussing:\n\n${this.currentPdfText}\n\nPlease analyze this paper. Keep this text in mind for all our subsequent voice and text interactions.`
-                    }
-                  ]
-                }
-              ],
-              turnComplete: true
-            });
-
-            // Start Audio Context & Capture
-            this.startAudioCapture();
           },
           onmessage: (message: any) => {
             this.handleServerMessage(message);
           },
-          onclose: () => {
-            this.logMessage("system", "Session closed.");
+          onclose: (e: any) => {
+            const code = e ? e.code : "unknown";
+            const reason = e ? e.reason : "none";
+            Zotero.debug(`[Paper Talk] Session closed (code: ${code}, reason: ${reason})`);
+            this.logMessage("system", `Session closed (Code: ${code}, Reason: ${reason || "none"}).`);
             setL10nArgs(JSON.stringify({ status: "Offline" }));
             this.disconnect();
           },
           onerror: (e: any) => {
-            Zotero.debug(`[Paper Talk] SDK Error: ${e.message || e}`);
-            this.logMessage("system", "Live API session error occurred.");
+            const msg = e ? (e.message || e.error || String(e)) : "unknown error";
+            Zotero.debug(`[Paper Talk] SDK Error: ${msg}`);
+            this.logMessage("system", `Live API session error: ${msg}`);
             this.disconnect();
           }
         }
       });
 
+      const session = await sessionPromise;
       this.session = session;
+
+      // Limit PDF text size to prevent WebSocket payload limits (which causes HTML error responses and SyntaxError: JSON.parse)
+      const maxChars = 50000;
+      const pdfTextToSend = this.currentPdfText.length > maxChars 
+        ? this.currentPdfText.substring(0, maxChars) + "\n\n[Content truncated due to size limit...]" 
+        : this.currentPdfText;
+
+      session.sendClientContent({
+        turns: [
+          {
+            role: "user",
+            parts: [
+              {
+                text: `Here is the text of the paper we are discussing (truncated if too long):\n\n${pdfTextToSend}\n\nPlease analyze this paper. Keep this text in mind for all our subsequent voice and text interactions.`
+              }
+            ]
+          }
+        ],
+        turnComplete: true
+      });
+
+      // Start Audio Context & Capture
+      this.startAudioCapture();
 
     } catch (e: any) {
       this.logMessage("system", `Connection failed: ${e.message || e}`);
       this.updateUIState("disconnected", "Disconnected");
       this.isConnected = false;
+      this.stopAudioCapture();
       return;
     }
   }
@@ -349,22 +512,22 @@ export class PaperTalkManager {
     this.activeReader = null;
   }
 
-  private static async startAudioCapture() {
-    const body = this.activeBody;
-    if (!body) return;
-    const doc = body.ownerDocument;
-    const win = (doc && doc.defaultView) || Zotero.getMainWindow();
+  private static startAudioCapture() {
+    const audioCtx = this.audioCtx;
+    const micStream = this.micStream;
+
+    if (!audioCtx || !micStream) {
+      this.logMessage("system", "Error: Audio context or microphone stream not initialized.");
+      this.disconnect();
+      return;
+    }
+
     try {
-      const audioCtx = new (win.AudioContext || (win as any).webkitAudioContext)();
-      this.audioCtx = audioCtx;
-      
       const analyserNode = audioCtx.createAnalyser();
       this.analyserNode = analyserNode;
       analyserNode.fftSize = 256;
       analyserNode.connect(audioCtx.destination);
 
-      const micStream = await win.navigator.mediaDevices.getUserMedia({ audio: true });
-      this.micStream = micStream;
       const source = audioCtx.createMediaStreamSource(micStream);
 
       // Create ScriptProcessorNode (2048 buffer size, 1 input channel, 1 output channel)
@@ -393,10 +556,12 @@ export class PaperTalkManager {
 
         // Downsample to 16kHz and convert to PCM Int16
         const pcmData = this.resampleAndConvertToPCM(inputData, inputSampleRate, 16000);
-        const base64Audio = this.arrayBufferToBase64(pcmData.buffer as ArrayBuffer);
+        const pcmBytes = new Uint8Array(pcmData.buffer, pcmData.byteOffset, pcmData.byteLength);
+        const base64Audio = this.arrayBufferToBase64(pcmBytes);
 
+        // Use 'audio' property as 'media' (which maps to mediaChunks) is deprecated and rejected by the API.
         session.sendRealtimeInput({
-          media: {
+          audio: {
             data: base64Audio,
             mimeType: "audio/pcm;rate=16000"
           }
@@ -409,7 +574,7 @@ export class PaperTalkManager {
       this.nextPlayTime = audioCtx.currentTime;
       this.updateUIState("listening", "Listening");
     } catch (e: any) {
-      this.logMessage("system", `Microphone Access Failed: ${e.message || e}`);
+      this.logMessage("system", `Audio Initialization Failed: ${e.message || e}`);
       this.disconnect();
     }
   }
@@ -446,48 +611,115 @@ export class PaperTalkManager {
   }
 
   private static handleServerMessage(msg: any) {
-    if (msg.serverContent?.modelTurn?.parts) {
-      for (const part of msg.serverContent.modelTurn.parts) {
-        if (part.text) {
-          this.logMessage("model", part.text);
-        }
-        if (part.inlineData && part.inlineData.mimeType?.startsWith("audio/pcm")) {
-          this.playAudioChunk(part.inlineData.data);
+    try {
+      // Print keys of incoming message to inspect structural naming
+      const keys = Object.keys(msg || {}).join(", ");
+      this.logMessage("system", `[Msg Debug] keys: ${keys}`);
+      
+      const sc = msg.serverContent || msg.ServerContent || (msg.setupComplete ? msg : null);
+      if (sc) {
+        const scKeys = Object.keys(sc).join(", ");
+        this.logMessage("system", `[Msg Debug] content keys: ${scKeys}`);
+      }
+
+      // Support both camelCase and PascalCase (e.g., serverContent vs ServerContent)
+      const serverContent = msg.serverContent || msg.ServerContent;
+      if (!serverContent) return;
+
+      const modelTurn = serverContent.modelTurn || serverContent.ModelTurn;
+      if (modelTurn) {
+        const parts = modelTurn.parts || modelTurn.Parts;
+        if (parts) {
+          for (const part of parts) {
+            const text = part.text || part.Text;
+            if (text) {
+              this.logMessage("model", text);
+            }
+            const inlineData = part.inlineData || part.InlineData;
+            if (inlineData && inlineData.data) {
+              const mime = inlineData.mimeType || inlineData.MimeType || "";
+              if (mime.toLowerCase().includes("audio") || mime === "") {
+                this.playAudioChunk(inlineData.data);
+              }
+            }
+          }
         }
       }
-    }
 
-    if (msg.serverContent?.turnComplete) {
-      this.updateUIState("listening", "Listening");
-    }
+      if (serverContent.turnComplete || serverContent.TurnComplete) {
+        this.updateUIState("listening", "Listening");
+      }
 
-    if (msg.toolCall?.functionCalls) {
-      this.handleToolCalls(msg.toolCall.functionCalls);
+      const toolCall = msg.toolCall || msg.ToolCall;
+      const functionCalls = toolCall?.functionCalls || toolCall?.FunctionCalls;
+      if (functionCalls) {
+        this.handleToolCalls(functionCalls);
+      }
+    } catch (e: any) {
+      Zotero.debug(`[Paper Talk] Error in handleServerMessage: ${e.message || e}`);
+      this.logMessage("system", `Server Message Error: ${e.message || e}`);
     }
   }
 
   private static playAudioChunk(base64Data: string) {
-    const audioCtx = this.audioCtx;
-    const analyserNode = this.analyserNode;
-    if (!audioCtx || !analyserNode) return;
+    try {
+      const audioCtx = this.audioCtx;
+      const analyserNode = this.analyserNode;
+      if (!audioCtx || !analyserNode) {
+        Zotero.debug("[Paper Talk] Cannot play audio chunk: audioCtx or analyserNode is missing.");
+        return;
+      }
 
-    this.updateUIState("speaking", "Speaking");
+      const wasSuspended = audioCtx.state === "suspended";
+      if (wasSuspended) {
+        audioCtx.resume().catch((e) => {
+          Zotero.debug(`[Paper Talk] Failed to resume AudioContext during playback: ${e}`);
+        });
+      }
 
-    const arrayBuffer = this.base64ToArrayBuffer(base64Data);
-    const float32Data = this.pcmToFloat32(arrayBuffer);
+      this.updateUIState("speaking", "Speaking");
 
-    const audioBuffer = audioCtx.createBuffer(1, float32Data.length, 24000);
-    audioBuffer.getChannelData(0).set(float32Data);
+      const arrayBuffer = this.base64ToArrayBuffer(base64Data);
+      const float32Data = this.pcmToFloat32(arrayBuffer);
 
-    const source = audioCtx.createBufferSource();
-    source.buffer = audioBuffer;
-    
-    source.connect(analyserNode);
+      // Verify if the incoming audio data contains non-zero amplitudes (silence detection)
+      let maxVal = 0;
+      for (let i = 0; i < float32Data.length; i++) {
+        if (Math.abs(float32Data[i]) > maxVal) {
+          maxVal = Math.abs(float32Data[i]);
+        }
+      }
 
-    const currentTime = audioCtx.currentTime;
-    const startTime = Math.max(currentTime, this.nextPlayTime);
-    source.start(startTime);
-    this.nextPlayTime = startTime + audioBuffer.duration;
+      const currentTime = audioCtx.currentTime;
+      const startTime = Math.max(currentTime, this.nextPlayTime);
+
+      // Print metrics to chat window
+      this.logMessage("system", `[Play Debug] state=${audioCtx.state} (suspendedBefore=${wasSuspended}), samples=${float32Data.length}, maxAmp=${maxVal.toFixed(4)}, curTime=${currentTime.toFixed(3)}, startTime=${startTime.toFixed(3)}`);
+
+      const audioBuffer = audioCtx.createBuffer(1, float32Data.length, 24000);
+      
+      const channelData = audioBuffer.getChannelData(0);
+      try {
+        channelData.set(float32Data);
+      } catch (err) {
+        // Fallback for cases where XrayWrapper blocks direct set() call
+        Zotero.debug(`[Paper Talk] Direct array set failed, using fallback copy: ${err}`);
+        for (let i = 0; i < float32Data.length; i++) {
+          channelData[i] = float32Data[i];
+        }
+      }
+
+      const source = audioCtx.createBufferSource();
+      source.buffer = audioBuffer;
+      
+      source.connect(analyserNode);
+
+      source.start(startTime);
+      this.nextPlayTime = startTime + audioBuffer.duration;
+    } catch (e: any) {
+      Zotero.debug(`[Paper Talk] Error in playAudioChunk: ${e.message || e}`);
+      this.logMessage("system", `Audio Playback Error: ${e.message || e}`);
+    }
   }
 
   private static async handleToolCalls(functionCalls: any[]) {
@@ -549,7 +781,8 @@ export class PaperTalkManager {
   }
 
   private static pcmToFloat32(arrayBuffer: ArrayBuffer): Float32Array {
-    const int16Array = new Int16Array(arrayBuffer);
+    const alignedLength = arrayBuffer.byteLength - (arrayBuffer.byteLength % 2);
+    const int16Array = new Int16Array(arrayBuffer, 0, alignedLength / 2);
     const float32Array = new Float32Array(int16Array.length);
     for (let i = 0; i < int16Array.length; i++) {
       float32Array[i] = int16Array[i] / (int16Array[i] < 0 ? 0x8000 : 0x7FFF);
@@ -557,23 +790,25 @@ export class PaperTalkManager {
     return float32Array;
   }
 
-  private static arrayBufferToBase64(buffer: ArrayBuffer): string {
-    const body = this.activeBody;
-    const doc = body ? body.ownerDocument : null;
-    const win = (doc && doc.defaultView) || Zotero.getMainWindow();
+  private static arrayBufferToBase64(bufferOrView: ArrayBuffer | Uint8Array): string {
+    const win = Zotero.getMainWindow();
     let binary = "";
-    const bytes = new Uint8Array(buffer);
+    const bytes = bufferOrView instanceof Uint8Array 
+      ? bufferOrView 
+      : new Uint8Array(bufferOrView);
     const len = bytes.byteLength;
-    for (let i = 0; i < len; i++) {
-      binary += String.fromCharCode(bytes[i]);
+    
+    // Fast and chunked string generation from Uint8Array to avoid call stack limits and handle offsets safely
+    const chunkSize = 8192;
+    for (let i = 0; i < len; i += chunkSize) {
+      const chunk = bytes.subarray(i, i + chunkSize);
+      binary += String.fromCharCode.apply(null, chunk as any);
     }
     return win.btoa(binary);
   }
 
   private static base64ToArrayBuffer(base64: string): ArrayBuffer {
-    const body = this.activeBody;
-    const doc = body ? body.ownerDocument : null;
-    const win = (doc && doc.defaultView) || Zotero.getMainWindow();
+    const win = Zotero.getMainWindow();
     const binaryString = win.atob(base64);
     const len = binaryString.length;
     const bytes = new Uint8Array(len);
