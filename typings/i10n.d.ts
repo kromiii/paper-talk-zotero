@@ -10,6 +10,5 @@ export type FluentMessageId =
   | 'pref-help'
   | 'pref-model'
   | 'pref-systemPrompt'
-  | 'pref-title'
   | 'pref-voice'
   | 'prefs-title';

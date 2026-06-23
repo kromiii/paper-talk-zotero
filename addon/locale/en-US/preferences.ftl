@@ -1,4 +1,3 @@
-pref-title = Paper Talk for Zotero
 pref-apiKey = Gemini API Key
 pref-model = Gemini Model
 pref-voice = Live Voice (Prebuilt)
