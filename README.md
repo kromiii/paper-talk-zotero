@@ -1,6 +1,7 @@
 # Paper Talk for Zotero
 
 [![Zotero 7 Support](https://img.shields.io/badge/Zotero-7-green?style=flat-square&logo=zotero&logoColor=CC2936)](https://www.zotero.org)
+[![Using Zotero Plugin Template](https://img.shields.io/badge/Using-Zotero%20Plugin%20Template-blue?style=flat-square&logo=github)](https://github.com/windingwind/zotero-plugin-template)
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/License-AGPL--3.0--or--later-blue.svg?style=flat-square)](https://www.gnu.org/licenses/agpl-3.0.html)
 
 **Paper Talk for Zotero** is a Zotero 7 plugin that enables you to have real-time voice conversations about the academic paper you are currently reading, powered by the **Gemini Live API (WebSockets)**.
@@ -98,6 +99,9 @@ If you want to modify or compile the plugin from source, follow these steps:
 - **`npm run release`**: Build and package the production extension.
 
 ---
+
+## 🤝 Acknowledgements
+This plugin was scaffolded and developed using the excellent [zotero-plugin-template](https://github.com/windingwind/zotero-plugin-template) by [@windingwind](https://github.com/windingwind).
 
 ## 📄 License
 This project is licensed under the **GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)**. See the [LICENSE](file:///Users/kuromiya/ghq/github.com/kromiii/paper-talk-zotero/LICENSE) file for details.
