@@ -1,4 +1,10 @@
-import { GoogleGenAI, Session, Modality, MediaResolution, Type } from "@google/genai";
+import {
+  GoogleGenAI,
+  Session,
+  Modality,
+  MediaResolution,
+  Type,
+} from "@google/genai";
 import { getPref } from "../utils/prefs";
 
 export class PaperTalkManager {
@@ -19,7 +25,7 @@ export class PaperTalkManager {
     // Polyfill web APIs from main window into the XPCOM sandbox global scope
     const win = Zotero.getMainWindow();
     const global = globalThis as any;
-    
+
     // Debug wrapper for WebSocket to intercept and parse HTML errors, and safely normalize cross-context Blob messages to string JSON data to fix instanceof checks in Gecko
     const OriginalWebSocket = win.WebSocket;
 
@@ -27,26 +33,28 @@ export class PaperTalkManager {
       if (!listener) return listener;
       return async (event: any) => {
         try {
-          let data = event.data;
-          const isBlob = data && (
-            data instanceof win.Blob || 
-            data instanceof Blob || 
-            Object.prototype.toString.call(data) === "[object Blob]" ||
-            (typeof data === "object" && typeof data.text === "function")
-          );
+          const data = event.data;
+          const isBlob =
+            data &&
+            (data instanceof win.Blob ||
+              data instanceof Blob ||
+              Object.prototype.toString.call(data) === "[object Blob]" ||
+              (typeof data === "object" && typeof data.text === "function"));
 
           if (isBlob) {
             try {
               const text = await data.text();
-              
+
               if (text.trim().startsWith("<")) {
                 const titleMatch = text.match(/<title>(.*?)<\/title>/i);
                 const h1Match = text.match(/<h1>(.*?)<\/h1>/i);
                 const title = titleMatch ? titleMatch[1] : "No title";
                 const h1 = h1Match ? h1Match[1] : "No h1";
-                Zotero.debug(`[Paper Talk] [HTML Error] Title: "${title}", Header: "${h1}"`);
+                Zotero.debug(
+                  `[Paper Talk] [HTML Error] Title: "${title}", Header: "${h1}"`,
+                );
               }
-              
+
               // Normalise the event data to string so that the SDK parser processes it as string
               // Use a plain object to avoid XrayWrapper restrictions when constructing new MessageEvent
               const customEvent = {
@@ -66,7 +74,7 @@ export class PaperTalkManager {
                 timeStamp: event.timeStamp || Date.now(),
                 preventDefault: () => {},
                 stopPropagation: () => {},
-                stopImmediatePropagation: () => {}
+                stopImmediatePropagation: () => {},
               };
               listener(customEvent);
             } catch (e) {
@@ -80,13 +88,17 @@ export class PaperTalkManager {
                 const h1Match = data.match(/<h1>(.*?)<\/h1>/i);
                 const title = titleMatch ? titleMatch[1] : "No title";
                 const h1 = h1Match ? h1Match[1] : "No h1";
-                Zotero.debug(`[Paper Talk] [HTML Error] Title: "${title}", Header: "${h1}"`);
+                Zotero.debug(
+                  `[Paper Talk] [HTML Error] Title: "${title}", Header: "${h1}"`,
+                );
               }
             }
             listener(event);
           }
         } catch (err: any) {
-          Zotero.debug(`[Paper Talk] Error in wrapped listener: ${err.message || err}`);
+          Zotero.debug(
+            `[Paper Talk] Error in wrapped listener: ${err.message || err}`,
+          );
           listener(event);
         }
       };
@@ -102,25 +114,53 @@ export class PaperTalkManager {
         Zotero.debug(`[Paper Talk] Connecting to WebSocket...`);
 
         // Override addEventListener to inject wrapper
-        this.addEventListener = function (type: string, listener: any, options?: any) {
+        this.addEventListener = function (
+          type: string,
+          listener: any,
+          options?: any,
+        ) {
           if (type === "message") {
             const wrapped = wrapWebSocketListener(listener);
             this.wrappedListeners.set(listener, wrapped);
-            return OriginalWebSocket.prototype.addEventListener.call(this, type, wrapped, options);
+            return OriginalWebSocket.prototype.addEventListener.call(
+              this,
+              type,
+              wrapped,
+              options,
+            );
           }
-          return OriginalWebSocket.prototype.addEventListener.call(this, type, listener, options);
+          return OriginalWebSocket.prototype.addEventListener.call(
+            this,
+            type,
+            listener,
+            options,
+          );
         };
 
         // Override removeEventListener
-        this.removeEventListener = function (type: string, listener: any, options?: any) {
+        this.removeEventListener = function (
+          type: string,
+          listener: any,
+          options?: any,
+        ) {
           if (type === "message") {
             const wrapped = this.wrappedListeners.get(listener);
             if (wrapped) {
               this.wrappedListeners.delete(listener);
-              return OriginalWebSocket.prototype.removeEventListener.call(this, type, wrapped, options);
+              return OriginalWebSocket.prototype.removeEventListener.call(
+                this,
+                type,
+                wrapped,
+                options,
+              );
             }
           }
-          return OriginalWebSocket.prototype.removeEventListener.call(this, type, listener, options);
+          return OriginalWebSocket.prototype.removeEventListener.call(
+            this,
+            type,
+            listener,
+            options,
+          );
         };
 
         // Intercept send
@@ -136,12 +176,20 @@ export class PaperTalkManager {
       }
       set onmessage(listener) {
         if (this._onmessageWrapped) {
-          OriginalWebSocket.prototype.removeEventListener.call(this, "message", this._onmessageWrapped);
+          OriginalWebSocket.prototype.removeEventListener.call(
+            this,
+            "message",
+            this._onmessageWrapped,
+          );
         }
         this._onmessage = listener;
         if (listener) {
           this._onmessageWrapped = wrapWebSocketListener(listener);
-          OriginalWebSocket.prototype.addEventListener.call(this, "message", this._onmessageWrapped);
+          OriginalWebSocket.prototype.addEventListener.call(
+            this,
+            "message",
+            this._onmessageWrapped,
+          );
         } else {
           this._onmessageWrapped = null;
         }
@@ -199,7 +247,7 @@ export class PaperTalkManager {
       },
       onDestroy: () => {
         this.disconnect();
-      }
+      },
     });
 
     this.sectionRegistered = true;
@@ -215,10 +263,17 @@ export class PaperTalkManager {
     this.sectionRegistered = false;
   }
 
-  private static setupUIBindings(body: HTMLElement, item: Zotero.Item, setL10nArgs: (args: string) => void) {
+  private static setupUIBindings(
+    body: HTMLElement,
+    item: Zotero.Item,
+    setL10nArgs: (args: string) => void,
+  ) {
     this.activeBody = body;
     const canvas = body.querySelector("#pt-canvas") as HTMLCanvasElement;
-    if (canvas && (!this.visualizer || this.visualizer.getCanvas() !== canvas)) {
+    if (
+      canvas &&
+      (!this.visualizer || this.visualizer.getCanvas() !== canvas)
+    ) {
       if (this.visualizer) {
         this.visualizer.stop();
       }
@@ -239,7 +294,15 @@ export class PaperTalkManager {
     }
   }
 
-  private static updateUIState(state: "disconnected" | "connecting" | "connected" | "listening" | "speaking", text: string) {
+  private static updateUIState(
+    state:
+      | "disconnected"
+      | "connecting"
+      | "connected"
+      | "listening"
+      | "speaking",
+    text: string,
+  ) {
     if (this.visualizer) {
       this.visualizer.state = state;
     }
@@ -290,7 +353,9 @@ export class PaperTalkManager {
     logEl.scrollTop = logEl.scrollHeight;
   }
 
-  private static async extractPdfText(reader: _ZoteroTypes.ReaderInstance): Promise<string> {
+  private static async extractPdfText(
+    reader: _ZoteroTypes.ReaderInstance,
+  ): Promise<string> {
     if (reader.type !== "pdf") {
       throw new Error("Only PDF documents are supported for text extraction");
     }
@@ -303,7 +368,8 @@ export class PaperTalkManager {
     }
 
     // Unwrap PDFViewerApplication from Gecko XrayWrapper
-    PDFViewerApplication = PDFViewerApplication.wrappedJSObject || PDFViewerApplication;
+    PDFViewerApplication =
+      PDFViewerApplication.wrappedJSObject || PDFViewerApplication;
 
     let pdfDocument = PDFViewerApplication.pdfDocument;
     if (!pdfDocument) {
@@ -325,11 +391,13 @@ export class PaperTalkManager {
       // Unwrap textContent
       textContent = textContent.wrappedJSObject || textContent;
 
-      const pageText = textContent.items.map((item: any) => {
-        // Unwrap text item
-        const rawItem = item.wrappedJSObject || item;
-        return rawItem.str;
-      }).join(" ");
+      const pageText = textContent.items
+        .map((item: any) => {
+          // Unwrap text item
+          const rawItem = item.wrappedJSObject || item;
+          return rawItem.str;
+        })
+        .join(" ");
 
       fullText += `[Page ${i}]\n${pageText}\n\n`;
     }
@@ -337,14 +405,24 @@ export class PaperTalkManager {
     return fullText;
   }
 
-  private static async connect(body: HTMLElement, item: Zotero.Item, setL10nArgs: (args: string) => void) {
+  private static async connect(
+    body: HTMLElement,
+    item: Zotero.Item,
+    setL10nArgs: (args: string) => void,
+  ) {
     this.activeBody = body;
     let apiKey = getPref("apiKey");
     const model = getPref("model") || "gemini-3.1-flash-live-preview";
     const voice = getPref("voice") || "Zephyr";
+    const systemPrompt =
+      getPref("systemPrompt") ||
+      "You are a helpful academic research assistant. You are talking to the user via voice about the research paper they are currently reading in Zotero. The full text of the paper has been provided as the initial context. Use the provided tools to get their selected text or find the current page number when they ask about what they are currently looking at.";
 
     if (!apiKey) {
-      this.logMessage("system", "Error: Gemini API Key is missing. Please go to Zotero Preferences -> Paper Talk Settings to set it.");
+      this.logMessage(
+        "system",
+        "Error: Gemini API Key is missing. Please go to Zotero Preferences -> Paper Talk Settings to set it.",
+      );
       return;
     }
 
@@ -357,12 +435,16 @@ export class PaperTalkManager {
     const win = (doc && doc.defaultView) || Zotero.getMainWindow();
     try {
       this.logMessage("system", "Requesting microphone access...");
-      const audioCtx = new (win.AudioContext || (win as any).webkitAudioContext)();
+      const audioCtx = new (
+        win.AudioContext || (win as any).webkitAudioContext
+      )();
       this.audioCtx = audioCtx;
-      
-      const micStream = await win.navigator.mediaDevices.getUserMedia({ audio: true });
+
+      const micStream = await win.navigator.mediaDevices.getUserMedia({
+        audio: true,
+      });
       this.micStream = micStream;
-      
+
       if (audioCtx.state === "suspended") {
         await audioCtx.resume();
       }
@@ -381,7 +463,10 @@ export class PaperTalkManager {
       }
       this.activeReader = reader;
       this.currentPdfText = await this.extractPdfText(reader);
-      this.logMessage("system", `Extracted ${this.currentPdfText.length} characters of paper content.`);
+      this.logMessage(
+        "system",
+        `Extracted ${this.currentPdfText.length} characters of paper content.`,
+      );
     } catch (e: any) {
       this.logMessage("system", `Extraction Failed: ${e.message || e}`);
       this.updateUIState("disconnected", "Disconnected");
@@ -404,39 +489,44 @@ export class PaperTalkManager {
           speechConfig: {
             voiceConfig: {
               prebuiltVoiceConfig: {
-                voiceName: voice
-              }
-            }
+                voiceName: voice,
+              },
+            },
           },
           systemInstruction: {
             parts: [
               {
-                text: "You are a helpful academic research assistant. You are talking to the user via voice about the research paper they are currently reading in Zotero. The full text of the paper has been provided as the initial context. Use the provided tools to get their selected text or find the current page number when they ask about what they are currently looking at."
-              }
-            ]
+                text: systemPrompt,
+              },
+            ],
           },
           tools: [
             {
               functionDeclarations: [
                 {
                   name: "getCurrentPage",
-                  description: "Get the current page number the user is currently viewing in Zotero.",
-                  parameters: { type: Type.OBJECT, properties: {} }
+                  description:
+                    "Get the current page number the user is currently viewing in Zotero.",
+                  parameters: { type: Type.OBJECT, properties: {} },
                 },
                 {
                   name: "getSelectedText",
-                  description: "Retrieve any text the user has currently highlighted or selected in the PDF reader.",
-                  parameters: { type: Type.OBJECT, properties: {} }
-                }
-              ]
-            }
-          ]
+                  description:
+                    "Retrieve any text the user has currently highlighted or selected in the PDF reader.",
+                  parameters: { type: Type.OBJECT, properties: {} },
+                },
+              ],
+            },
+          ],
         },
         callbacks: {
           onopen: () => {
             this.updateUIState("connected", "Connected");
             setL10nArgs(JSON.stringify({ status: "Live" }));
-            this.logMessage("system", "Connected to Gemini Live API. Starting session...");
+            this.logMessage(
+              "system",
+              "Connected to Gemini Live API. Starting session...",
+            );
           },
           onmessage: (message: any) => {
             this.handleServerMessage(message);
@@ -444,18 +534,23 @@ export class PaperTalkManager {
           onclose: (e: any) => {
             const code = e ? e.code : "unknown";
             const reason = e ? e.reason : "none";
-            Zotero.debug(`[Paper Talk] Session closed (code: ${code}, reason: ${reason})`);
-            this.logMessage("system", `Session closed (Code: ${code}, Reason: ${reason || "none"}).`);
+            Zotero.debug(
+              `[Paper Talk] Session closed (code: ${code}, reason: ${reason})`,
+            );
+            this.logMessage(
+              "system",
+              `Session closed (Code: ${code}, Reason: ${reason || "none"}).`,
+            );
             setL10nArgs(JSON.stringify({ status: "Offline" }));
             this.disconnect();
           },
           onerror: (e: any) => {
-            const msg = e ? (e.message || e.error || String(e)) : "unknown error";
+            const msg = e ? e.message || e.error || String(e) : "unknown error";
             Zotero.debug(`[Paper Talk] SDK Error: ${msg}`);
             this.logMessage("system", `Live API session error: ${msg}`);
             this.disconnect();
-          }
-        }
+          },
+        },
       });
 
       const session = await sessionPromise;
@@ -463,9 +558,11 @@ export class PaperTalkManager {
 
       // Limit PDF text size to prevent WebSocket payload limits (which causes HTML error responses and SyntaxError: JSON.parse)
       const maxChars = 50000;
-      const pdfTextToSend = this.currentPdfText.length > maxChars 
-        ? this.currentPdfText.substring(0, maxChars) + "\n\n[Content truncated due to size limit...]" 
-        : this.currentPdfText;
+      const pdfTextToSend =
+        this.currentPdfText.length > maxChars
+          ? this.currentPdfText.substring(0, maxChars) +
+            "\n\n[Content truncated due to size limit...]"
+          : this.currentPdfText;
 
       session.sendClientContent({
         turns: [
@@ -473,17 +570,16 @@ export class PaperTalkManager {
             role: "user",
             parts: [
               {
-                text: `Here is the text of the paper we are discussing (truncated if too long):\n\n${pdfTextToSend}\n\nPlease analyze this paper. Keep this text in mind for all our subsequent voice and text interactions.`
-              }
-            ]
-          }
+                text: `Here is the text of the paper we are discussing (truncated if too long):\n\n${pdfTextToSend}\n\nPlease analyze this paper. Keep this text in mind for all our subsequent voice and text interactions.`,
+              },
+            ],
+          },
         ],
-        turnComplete: true
+        turnComplete: true,
       });
 
       // Start Audio Context & Capture
       this.startAudioCapture();
-
     } catch (e: any) {
       this.logMessage("system", `Connection failed: ${e.message || e}`);
       this.updateUIState("disconnected", "Disconnected");
@@ -517,7 +613,10 @@ export class PaperTalkManager {
     const micStream = this.micStream;
 
     if (!audioCtx || !micStream) {
-      this.logMessage("system", "Error: Audio context or microphone stream not initialized.");
+      this.logMessage(
+        "system",
+        "Error: Audio context or microphone stream not initialized.",
+      );
       this.disconnect();
       return;
     }
@@ -533,7 +632,7 @@ export class PaperTalkManager {
       // Create ScriptProcessorNode (2048 buffer size, 1 input channel, 1 output channel)
       const scriptNode = audioCtx.createScriptProcessor(2048, 1, 1);
       this.scriptNode = scriptNode;
-      
+
       const inputSampleRate = audioCtx.sampleRate;
 
       scriptNode.onaudioprocess = (e: any) => {
@@ -541,30 +640,38 @@ export class PaperTalkManager {
         if (!this.isConnected || !session) return;
 
         const inputData = e.inputBuffer.getChannelData(0);
-        
+
         // Calculate microphone RMS volume for visualizer
         let total = 0;
         for (let i = 0; i < inputData.length; i++) {
           total += inputData[i] * inputData[i];
         }
         const rms = Math.sqrt(total / inputData.length);
-        
+
         // If we are playing back AI speech, don't update visualizer with mic noise
         if (this.visualizer && this.visualizer.state === "listening") {
           this.visualizer.volume = rms;
         }
 
         // Downsample to 16kHz and convert to PCM Int16
-        const pcmData = this.resampleAndConvertToPCM(inputData, inputSampleRate, 16000);
-        const pcmBytes = new Uint8Array(pcmData.buffer, pcmData.byteOffset, pcmData.byteLength);
+        const pcmData = this.resampleAndConvertToPCM(
+          inputData,
+          inputSampleRate,
+          16000,
+        );
+        const pcmBytes = new Uint8Array(
+          pcmData.buffer,
+          pcmData.byteOffset,
+          pcmData.byteLength,
+        );
         const base64Audio = this.arrayBufferToBase64(pcmBytes);
 
         // Use 'audio' property as 'media' (which maps to mediaChunks) is deprecated and rejected by the API.
         session.sendRealtimeInput({
           audio: {
             data: base64Audio,
-            mimeType: "audio/pcm;rate=16000"
-          }
+            mimeType: "audio/pcm;rate=16000",
+          },
         });
       };
 
@@ -574,7 +681,10 @@ export class PaperTalkManager {
       this.nextPlayTime = audioCtx.currentTime;
       this.updateUIState("listening", "Listening");
     } catch (e: any) {
-      this.logMessage("system", `Audio Initialization Failed: ${e.message || e}`);
+      this.logMessage(
+        "system",
+        `Audio Initialization Failed: ${e.message || e}`,
+      );
       this.disconnect();
     }
   }
@@ -584,28 +694,36 @@ export class PaperTalkManager {
     if (scriptNode) {
       try {
         scriptNode.disconnect();
-      } catch (e) {}
+      } catch (e) {
+        Zotero.debug(e);
+      }
       this.scriptNode = null;
     }
     const analyserNode = this.analyserNode;
     if (analyserNode) {
       try {
         analyserNode.disconnect();
-      } catch (e) {}
+      } catch (e) {
+        Zotero.debug(e);
+      }
       this.analyserNode = null;
     }
     const micStream = this.micStream;
     if (micStream) {
       try {
-        micStream.getTracks().forEach(track => track.stop());
-      } catch (e) {}
+        micStream.getTracks().forEach((track) => track.stop());
+      } catch (e) {
+        Zotero.debug(e);
+      }
       this.micStream = null;
     }
     const audioCtx = this.audioCtx;
     if (audioCtx) {
       try {
         audioCtx.close();
-      } catch (e) {}
+      } catch (e) {
+        Zotero.debug(e);
+      }
       this.audioCtx = null;
     }
   }
@@ -615,8 +733,11 @@ export class PaperTalkManager {
       // Print keys of incoming message to inspect structural naming
       const keys = Object.keys(msg || {}).join(", ");
       Zotero.debug(`[Paper Talk] [Msg Debug] keys: ${keys}`);
-      
-      const sc = msg.serverContent || msg.ServerContent || (msg.setupComplete ? msg : null);
+
+      const sc =
+        msg.serverContent ||
+        msg.ServerContent ||
+        (msg.setupComplete ? msg : null);
       if (sc) {
         const scKeys = Object.keys(sc).join(", ");
         Zotero.debug(`[Paper Talk] [Msg Debug] content keys: ${scKeys}`);
@@ -656,7 +777,9 @@ export class PaperTalkManager {
         this.handleToolCalls(functionCalls);
       }
     } catch (e: any) {
-      Zotero.debug(`[Paper Talk] Error in handleServerMessage: ${e.message || e}`);
+      Zotero.debug(
+        `[Paper Talk] Error in handleServerMessage: ${e.message || e}`,
+      );
       this.logMessage("system", `Server Message Error: ${e.message || e}`);
     }
   }
@@ -666,14 +789,18 @@ export class PaperTalkManager {
       const audioCtx = this.audioCtx;
       const analyserNode = this.analyserNode;
       if (!audioCtx || !analyserNode) {
-        Zotero.debug("[Paper Talk] Cannot play audio chunk: audioCtx or analyserNode is missing.");
+        Zotero.debug(
+          "[Paper Talk] Cannot play audio chunk: audioCtx or analyserNode is missing.",
+        );
         return;
       }
 
       const wasSuspended = audioCtx.state === "suspended";
       if (wasSuspended) {
         audioCtx.resume().catch((e) => {
-          Zotero.debug(`[Paper Talk] Failed to resume AudioContext during playback: ${e}`);
+          Zotero.debug(
+            `[Paper Talk] Failed to resume AudioContext during playback: ${e}`,
+          );
         });
       }
 
@@ -694,16 +821,20 @@ export class PaperTalkManager {
       const startTime = Math.max(currentTime, this.nextPlayTime);
 
       // Print metrics to debug log
-      Zotero.debug(`[Paper Talk] [Play Debug] state=${audioCtx.state} (suspendedBefore=${wasSuspended}), samples=${float32Data.length}, maxAmp=${maxVal.toFixed(4)}, curTime=${currentTime.toFixed(3)}, startTime=${startTime.toFixed(3)}`);
+      Zotero.debug(
+        `[Paper Talk] [Play Debug] state=${audioCtx.state} (suspendedBefore=${wasSuspended}), samples=${float32Data.length}, maxAmp=${maxVal.toFixed(4)}, curTime=${currentTime.toFixed(3)}, startTime=${startTime.toFixed(3)}`,
+      );
 
       const audioBuffer = audioCtx.createBuffer(1, float32Data.length, 24000);
-      
+
       const channelData = audioBuffer.getChannelData(0);
       try {
         channelData.set(float32Data);
       } catch (err) {
         // Fallback for cases where XrayWrapper blocks direct set() call
-        Zotero.debug(`[Paper Talk] Direct array set failed, using fallback copy: ${err}`);
+        Zotero.debug(
+          `[Paper Talk] Direct array set failed, using fallback copy: ${err}`,
+        );
         for (let i = 0; i < float32Data.length; i++) {
           channelData[i] = float32Data[i];
         }
@@ -711,7 +842,7 @@ export class PaperTalkManager {
 
       const source = audioCtx.createBufferSource();
       source.buffer = audioBuffer;
-      
+
       source.connect(analyserNode);
 
       source.start(startTime);
@@ -732,13 +863,21 @@ export class PaperTalkManager {
       let result: any = {};
       try {
         if (name === "getCurrentPage") {
-          const page = this.activeReader?.state?.pageIndex !== undefined ? this.activeReader.state.pageIndex + 1 : 1;
+          const page =
+            this.activeReader?.state?.pageIndex !== undefined
+              ? this.activeReader.state.pageIndex + 1
+              : 1;
           result = { pageNumber: page };
         } else if (name === "getSelectedText") {
-          const text = this.activeReader ? addon.data.ztoolkit.Reader.getSelectedText(this.activeReader) : "";
+          const text = this.activeReader
+            ? addon.data.ztoolkit.Reader.getSelectedText(this.activeReader)
+            : "";
           result = { selectedText: text };
           if (text) {
-            this.logMessage("system", `Tool Call: getSelectedText -> "${text.substring(0, 60)}..."`);
+            this.logMessage(
+              "system",
+              `Tool Call: getSelectedText -> "${text.substring(0, 60)}..."`,
+            );
           }
         }
       } catch (e: any) {
@@ -748,34 +887,42 @@ export class PaperTalkManager {
       responses.push({
         name,
         id,
-        response: { output: result }
+        response: { output: result },
       });
     }
 
     const session = this.session;
     if (session) {
       session.sendToolResponse({
-        functionResponses: responses
+        functionResponses: responses,
       });
     }
   }
 
-  private static resampleAndConvertToPCM(inputBuffer: Float32Array, inputSampleRate: number, outputSampleRate: number): Int16Array {
+  private static resampleAndConvertToPCM(
+    inputBuffer: Float32Array,
+    inputSampleRate: number,
+    outputSampleRate: number,
+  ): Int16Array {
     const samplingRateRatio = inputSampleRate / outputSampleRate;
     const numOutputSamples = Math.round(inputBuffer.length / samplingRateRatio);
     const result = new Int16Array(numOutputSamples);
-    
+
     for (let i = 0; i < numOutputSamples; i++) {
       const nextOffset = Math.round((i + 1) * samplingRateRatio);
       let accum = 0;
       let count = 0;
-      for (let p = Math.round(i * samplingRateRatio); p < nextOffset && p < inputBuffer.length; p++) {
+      for (
+        let p = Math.round(i * samplingRateRatio);
+        p < nextOffset && p < inputBuffer.length;
+        p++
+      ) {
         accum += inputBuffer[p];
         count++;
       }
       const average = count > 0 ? accum / count : 0;
       const val = Math.max(-1, Math.min(1, average));
-      result[i] = val < 0 ? val * 0x8000 : val * 0x7FFF;
+      result[i] = val < 0 ? val * 0x8000 : val * 0x7fff;
     }
     return result;
   }
@@ -785,19 +932,22 @@ export class PaperTalkManager {
     const int16Array = new Int16Array(arrayBuffer, 0, alignedLength / 2);
     const float32Array = new Float32Array(int16Array.length);
     for (let i = 0; i < int16Array.length; i++) {
-      float32Array[i] = int16Array[i] / (int16Array[i] < 0 ? 0x8000 : 0x7FFF);
+      float32Array[i] = int16Array[i] / (int16Array[i] < 0 ? 0x8000 : 0x7fff);
     }
     return float32Array;
   }
 
-  private static arrayBufferToBase64(bufferOrView: ArrayBuffer | Uint8Array): string {
+  private static arrayBufferToBase64(
+    bufferOrView: ArrayBuffer | Uint8Array,
+  ): string {
     const win = Zotero.getMainWindow();
     let binary = "";
-    const bytes = bufferOrView instanceof Uint8Array 
-      ? bufferOrView 
-      : new Uint8Array(bufferOrView);
+    const bytes =
+      bufferOrView instanceof Uint8Array
+        ? bufferOrView
+        : new Uint8Array(bufferOrView);
     const len = bytes.byteLength;
-    
+
     // Fast and chunked string generation from Uint8Array to avoid call stack limits and handle offsets safely
     const chunkSize = 8192;
     for (let i = 0; i < len; i += chunkSize) {
@@ -824,7 +974,12 @@ class Visualizer {
   private ctx: CanvasRenderingContext2D;
   private animationFrameId: number | null = null;
   public volume = 0;
-  public state: "disconnected" | "connecting" | "connected" | "listening" | "speaking" = "disconnected";
+  public state:
+    | "disconnected"
+    | "connecting"
+    | "connected"
+    | "listening"
+    | "speaking" = "disconnected";
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -842,7 +997,7 @@ class Visualizer {
     let phase = 0;
     const draw = () => {
       this.animationFrameId = win.requestAnimationFrame(draw);
-      
+
       const width = this.canvas.width;
       const height = this.canvas.height;
       this.ctx.clearRect(0, 0, width, height);
@@ -850,7 +1005,7 @@ class Visualizer {
       const colors = [
         "rgba(98, 54, 255, 0.4)",
         "rgba(155, 81, 224, 0.35)",
-        "rgba(24, 144, 255, 0.25)"
+        "rgba(24, 144, 255, 0.25)",
       ];
 
       let baseColor = colors[2];
@@ -873,7 +1028,10 @@ class Visualizer {
 
       for (let w = 0; w < numWaves; w++) {
         this.ctx.beginPath();
-        this.ctx.strokeStyle = w === 0 ? baseColor : baseColor.replace(/[\d\.]+\)$/, `${0.2 - w * 0.05})`);
+        this.ctx.strokeStyle =
+          w === 0
+            ? baseColor
+            : baseColor.replace(/[\d.]+\)$/, `${0.2 - w * 0.05})`);
         this.ctx.lineWidth = w === 0 ? 2 : 1;
 
         const ampFactor = this.state === "speaking" ? 40 : 25;
@@ -881,7 +1039,11 @@ class Visualizer {
         const frequency = 0.012 + w * 0.004;
 
         for (let x = 0; x < width; x++) {
-          const y = height / 2 + Math.sin(x * frequency - phase + w * Math.PI / 3) * amplitude * Math.sin(x * Math.PI / width);
+          const y =
+            height / 2 +
+            Math.sin(x * frequency - phase + (w * Math.PI) / 3) *
+              amplitude *
+              Math.sin((x * Math.PI) / width);
           if (x === 0) {
             this.ctx.moveTo(x, y);
           } else {

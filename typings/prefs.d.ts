@@ -11,6 +11,7 @@ declare namespace _ZoteroTypes {
       "apiKey": string;
       "voice": string;
       "model": string;
+      "systemPrompt": string;
     };
   }
 }

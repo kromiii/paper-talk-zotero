@@ -19,6 +19,7 @@ export type FluentMessageId =
   | 'pref-apiKey'
   | 'pref-help'
   | 'pref-model'
+  | 'pref-systemPrompt'
   | 'pref-title'
   | 'pref-voice'
   | 'prefs-table-detail'
