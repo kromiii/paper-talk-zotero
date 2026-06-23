@@ -68,8 +68,13 @@ async function onNotify(
 }
 
 async function onPrefsEvent(type: string, data: { [key: string]: any }) {
-  // Reserved for future preference UI event handling
-  return;
+  switch (type) {
+    case "load":
+      // Preference pane loaded — reserved for future preference UI scripting
+      break;
+    default:
+      return;
+  }
 }
 
 export default {
