@@ -10,9 +10,9 @@ With this plugin, you can talk to an AI research assistant naturally via your mi
 
 ---
 
-## 📸 Demo & Screenshots
+## 📸 Demo
 
-![Paper Talk Sidebar Interface](insert imag lalter)
+https://github.com/user-attachments/assets/fea558ac-0267-46d4-807a-fefd3170d744
 
 _(Above: The Paper Talk sidebar section within Zotero's PDF Reader)_
 
