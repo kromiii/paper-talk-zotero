@@ -18,18 +18,6 @@ _(Above: The Paper Talk sidebar section within Zotero's PDF Reader)_
 
 ---
 
-## ✨ Features
-
-- **Real-time Voice Conversation**: Stream your microphone input directly to the Gemini Live API (16kHz PCM Int16) and listen to natural audio responses (24kHz Float32).
-- **Automatic PDF Context Extraction**: Automatically extracts the full text of the currently open PDF in the Zotero Reader and passes it to Gemini as initial context. No copy-pasting required!
-- **Zotero Reader Function Tooling (Function Calling)**:
-  - `getCurrentPage`: AI automatically detects which page you are currently viewing.
-  - `getSelectedText`: AI retrieves any text you highlight or select in the PDF viewer.
-- **Dynamic Audio Visualizer**: A beautiful wave visualizer rendered on a canvas indicating the state (`disconnected`, `connecting`, `connected`, `listening`, `speaking`) and voice volume.
-- **Conversation Transcript Logs**: Displays real-time chat bubbles of both the user's and the AI assistant's responses inside the sidebar for easy review.
-
----
-
 ## 🚀 Quick Start
 
 ### 1. Requirements
@@ -69,6 +57,16 @@ _(Above: The Paper Talk sidebar section within Zotero's PDF Reader)_
    - _Example query: "What does the highlighted text mean?" (Highlight some text before speaking)_
    - _Example query: "Explain the formula on this page." (The AI will know which page you are on)_
 6. Click **Stop Chat** at any time to end the session.
+
+---
+
+## 💡 Recommended Usage
+
+You can customize the **System Prompt** in the preferences to adapt Paper Talk for various scenarios:
+
+- **🗣️ English Conversation Practice**: Set the System Prompt to act as a friendly English conversation partner or professional tutor. Practice your speaking and listening skills while discussing the research topics in the paper.
+- **🎓 Presentation & Defense Rehearsal**: Instruct the AI to act as a strict thesis reviewer or conference session chair. Let it ask challenging questions about the methodology, results, or contributions of the paper to prepare you for actual Q&A sessions.
+- **📖 Interactive Paper Reading**: Debate the limitations of the paper, brainstorm future research directions, or ask the AI to quiz you on key concepts mentioned in the PDF.
 
 ---
 
