@@ -11,6 +11,7 @@ export type FluentMessageId =
   | 'papertalk-section-sidenav-tooltip'
   | 'pref-apiKey'
   | 'pref-help'
+  | 'pref-language'
   | 'pref-model'
   | 'pref-systemPrompt'
   | 'pref-voice'

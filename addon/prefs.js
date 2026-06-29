@@ -1,6 +1,7 @@
 pref("enable", true);
 pref("apiKey", "");
 pref("voice", "Zephyr");
+pref("language", "en-US");
 pref("model", "gemini-3.1-flash-live-preview");
 pref(
   "systemPrompt",

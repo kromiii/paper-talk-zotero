@@ -10,6 +10,7 @@ declare namespace _ZoteroTypes {
       "enable": boolean;
       "apiKey": string;
       "voice": string;
+      "language": string;
       "model": string;
       "systemPrompt": string;
     };

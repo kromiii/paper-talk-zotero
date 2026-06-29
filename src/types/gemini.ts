@@ -25,6 +25,8 @@ export interface GeminiServerContent {
   ModelTurn?: GeminiModelTurn;
   turnComplete?: boolean;
   TurnComplete?: boolean;
+  interrupted?: boolean;
+  Interrupted?: boolean;
 }
 
 /** A single function call requested by the model */
@@ -40,6 +42,18 @@ export interface GeminiToolCall {
   FunctionCalls?: GeminiFunctionCall[];
 }
 
+export interface GeminiSessionResumptionUpdate {
+  resumable?: boolean;
+  newHandle?: string;
+  Resumable?: boolean;
+  NewHandle?: string;
+}
+
+export interface GeminiGoAway {
+  timeLeft?: string;
+  TimeLeft?: string;
+}
+
 /** Top-level message received from the Gemini Live API server */
 export interface GeminiServerMessage {
   serverContent?: GeminiServerContent;
@@ -47,4 +61,8 @@ export interface GeminiServerMessage {
   toolCall?: GeminiToolCall;
   ToolCall?: GeminiToolCall;
   setupComplete?: boolean;
+  sessionResumptionUpdate?: GeminiSessionResumptionUpdate;
+  SessionResumptionUpdate?: GeminiSessionResumptionUpdate;
+  goAway?: GeminiGoAway;
+  GoAway?: GeminiGoAway;
 }

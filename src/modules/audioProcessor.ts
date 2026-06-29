@@ -20,6 +20,7 @@ export class AudioProcessor {
   private micStream: MediaStream | null = null;
   private scriptNode: ScriptProcessorNode | null = null;
   private analyserNode: AnalyserNode | null = null;
+  private activeSources: Set<AudioBufferSourceNode> = new Set();
 
   /** Scheduled end time of the last queued audio buffer (AudioContext time) */
   nextPlayTime = 0;
@@ -136,10 +137,30 @@ export class AudioProcessor {
       const source = audioCtx.createBufferSource();
       source.buffer = audioBuffer;
       source.connect(analyserNode);
+      this.activeSources.add(source);
+      source.onended = () => {
+        this.activeSources.delete(source);
+      };
       source.start(startTime);
       this.nextPlayTime = startTime + audioBuffer.duration;
     } catch (e: any) {
       Zotero.debug(`[Paper Talk] Error in playAudioChunk: ${e.message || e}`);
+    }
+  }
+
+  /** Stops all currently playing audio chunks and clears the queue */
+  stopPlayback(): void {
+    Zotero.debug("[Paper Talk] Stopping audio playback due to user interruption.");
+    for (const source of this.activeSources) {
+      try {
+        source.stop();
+      } catch {
+        // ignore
+      }
+    }
+    this.activeSources.clear();
+    if (this.audioCtx) {
+      this.nextPlayTime = this.audioCtx.currentTime;
     }
   }
 
@@ -148,6 +169,7 @@ export class AudioProcessor {
    * Safe to call multiple times.
    */
   dispose(): void {
+    this.stopPlayback();
     if (this.scriptNode) {
       try {
         this.scriptNode.disconnect();

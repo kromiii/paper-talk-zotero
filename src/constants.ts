@@ -5,7 +5,7 @@ export const AUDIO_INPUT_SAMPLE_RATE = 16000;
 export const AUDIO_OUTPUT_SAMPLE_RATE = 24000;
 
 /** Buffer size for ScriptProcessorNode audio capture */
-export const AUDIO_BUFFER_SIZE = 2048;
+export const AUDIO_BUFFER_SIZE = 1024;
 
 /** Maximum number of characters of PDF text to send per session */
 export const PDF_TEXT_MAX_CHARS = 50000;

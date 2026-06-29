@@ -37,6 +37,8 @@ export class PaperTalkManager {
   private static currentPdfText = "";
   private static activeReader: _ZoteroTypes.ReaderInstance | null = null;
   private static activeBody: HTMLElement | null = null;
+  private static resumptionHandle: string | null = null;
+  private static isReconnecting = false;
 
   /**
    * Registers the Paper Talk sidebar section with Zotero's ItemPaneManager
@@ -211,6 +213,24 @@ export class PaperTalkManager {
       const ai = new GoogleGenAI({ apiKey });
       this.isConnected = true;
 
+      const language = getPref("language") || "en-US";
+      let promptWithLanguage = systemPrompt;
+      const langNames: Record<string, string> = {
+        "ja-JP": "JAPANESE",
+        "en-US": "ENGLISH",
+        "es-ES": "SPANISH",
+        "fr-FR": "FRENCH",
+        "de-DE": "GERMAN",
+        "it-IT": "ITALIAN",
+        "pt-BR": "PORTUGUESE",
+        "zh-CN": "CHINESE",
+        "ko-KR": "KOREAN",
+        "ar-XA": "ARABIC",
+        "hi-IN": "HINDI",
+      };
+      const langName = langNames[language] || "ENGLISH";
+      promptWithLanguage += `\n\nRESPOND IN ${langName}. YOU MUST RESPOND UNMISTAKABLY IN ${langName}.`;
+
       const sessionPromise = ai.live.connect({
         model: `models/${model}`,
         config: {
@@ -220,23 +240,30 @@ export class PaperTalkManager {
             voiceConfig: {
               prebuiltVoiceConfig: { voiceName: voice },
             },
+            languageCode: language,
           },
           systemInstruction: {
-            parts: [{ text: systemPrompt }],
+            parts: [{ text: promptWithLanguage }],
           },
+          contextWindowCompression: {
+            slidingWindow: {},
+          },
+          sessionResumption: this.resumptionHandle
+            ? { handle: this.resumptionHandle }
+            : undefined,
           tools: [
             {
               functionDeclarations: [
                 {
                   name: "getCurrentPage",
                   description:
-                    "Get the current page number the user is currently viewing in Zotero.",
+                    "Get the current page number the user is currently viewing in Zotero.\n**Invocation Condition:** Invoke this tool only when the user explicitly asks about their current page number, which page they are looking at, or refers to the page currently displayed.",
                   parameters: { type: Type.OBJECT, properties: {} },
                 },
                 {
                   name: "getSelectedText",
                   description:
-                    "Retrieve any text the user has currently highlighted or selected in the PDF reader.",
+                    "Retrieve any text the user has currently highlighted or selected in the PDF reader.\n**Invocation Condition:** Invoke this tool only when the user refers to 'this text', 'the selected text', or asks you to explain or translate the text they have highlighted/selected.",
                   parameters: { type: Type.OBJECT, properties: {} },
                 },
               ],
@@ -259,7 +286,23 @@ export class PaperTalkManager {
               `[Paper Talk] Session closed (code: ${code}, reason: ${reason})`,
             );
             setL10nArgs(JSON.stringify({ status: "Offline" }));
-            this.disconnect();
+
+            // If the connection closed unexpectedly and we have a resumption handle, attempt to reconnect
+            if (this.isConnected && this.resumptionHandle && !this.isReconnecting) {
+              this.isReconnecting = true;
+              Zotero.debug("[Paper Talk] Attempting transparent session resumption in 3 seconds...");
+              setTimeout(() => {
+                this.isReconnecting = false;
+                if (this.activeBody && item && setL10nArgs) {
+                  this.connect(this.activeBody, item, setL10nArgs).catch((err) => {
+                    Zotero.debug(`[Paper Talk] Reconnection failed: ${err}`);
+                    this.disconnect();
+                  });
+                }
+              }, 3000);
+            } else {
+              this.disconnect();
+            }
           },
           onerror: (e: any) => {
             const msg = e?.message ?? e?.error ?? String(e);
@@ -273,26 +316,30 @@ export class PaperTalkManager {
       const session = await sessionPromise;
       this.session = session;
 
-      // Send PDF text as initial context, truncating to avoid WebSocket payload limits
-      const pdfTextToSend =
-        this.currentPdfText.length > PDF_TEXT_MAX_CHARS
-          ? this.currentPdfText.substring(0, PDF_TEXT_MAX_CHARS) +
-            "\n\n[Content truncated due to size limit...]"
-          : this.currentPdfText;
+      // Only send the PDF text as initial context if we are starting a NEW session
+      if (!this.resumptionHandle) {
+        const pdfTextToSend =
+          this.currentPdfText.length > PDF_TEXT_MAX_CHARS
+            ? this.currentPdfText.substring(0, PDF_TEXT_MAX_CHARS) +
+              "\n\n[Content truncated due to size limit...]"
+            : this.currentPdfText;
 
-      session.sendClientContent({
-        turns: [
-          {
-            role: "user",
-            parts: [
-              {
-                text: `Here is the text of the paper we are discussing (truncated if too long):\n\n${pdfTextToSend}\n\nPlease analyze this paper. Keep this text in mind for all our subsequent voice and text interactions.`,
-              },
-            ],
-          },
-        ],
-        turnComplete: true,
-      });
+        session.sendClientContent({
+          turns: [
+            {
+              role: "user",
+              parts: [
+                {
+                  text: `Here is the text of the paper we are discussing (truncated if too long):\n\n${pdfTextToSend}\n\nPlease analyze this paper. Keep this text in mind for all our subsequent voice and text interactions.`,
+                },
+              ],
+            },
+          ],
+          turnComplete: true,
+        });
+      } else {
+        Zotero.debug("[Paper Talk] Resuming existing session, skipping initial PDF context sending.");
+      }
 
       // Start streaming microphone audio to the session
       audioProcessor.startCapture((base64Audio) => {
@@ -319,6 +366,8 @@ export class PaperTalkManager {
   private static disconnect() {
     this.isConnected = false;
     this.updateUIState("disconnected");
+    this.resumptionHandle = null; // Clear handle on explicit user disconnect
+    this.isReconnecting = false;
 
     const session = this.session;
     if (session) {
@@ -338,8 +387,36 @@ export class PaperTalkManager {
 
   private static handleServerMessage(msg: LiveServerMessage) {
     try {
+      // Handle Session Resumption updates
+      const resumptionUpdate = (msg as any).sessionResumptionUpdate ?? (msg as any).SessionResumptionUpdate;
+      if (resumptionUpdate) {
+        const isResumable = resumptionUpdate.resumable ?? resumptionUpdate.Resumable;
+        const newHandle = resumptionUpdate.newHandle ?? resumptionUpdate.NewHandle;
+        if (isResumable && newHandle) {
+          Zotero.debug(`[Paper Talk] Received new session resumption handle: ${newHandle}`);
+          this.resumptionHandle = newHandle;
+        }
+      }
+
+      // Handle GoAway signal
+      const goAway = (msg as any).goAway ?? (msg as any).GoAway;
+      if (goAway) {
+        const timeLeft = goAway.timeLeft ?? goAway.TimeLeft ?? "unknown";
+        Zotero.debug(`[Paper Talk] Server sent GoAway. Connection ending in ${timeLeft}. Attempting reconnect...`);
+        // The current session will be closed by the server soon.
+        // We will trigger a reconnection which uses the stored resumptionHandle.
+        this.session?.close();
+      }
+
       const serverContent = msg.serverContent;
       if (!serverContent) return;
+
+      // Handle user interruption: stop model playback immediately
+      const isInterrupted = serverContent.interrupted ?? (serverContent as any).Interrupted;
+      if (isInterrupted) {
+        this.audioProcessor?.stopPlayback();
+        this.updateUIState("listening");
+      }
 
       const modelTurn = serverContent.modelTurn;
       if (modelTurn) {
