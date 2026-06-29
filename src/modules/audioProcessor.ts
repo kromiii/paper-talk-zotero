@@ -150,7 +150,9 @@ export class AudioProcessor {
 
   /** Stops all currently playing audio chunks and clears the queue */
   stopPlayback(): void {
-    Zotero.debug("[Paper Talk] Stopping audio playback due to user interruption.");
+    Zotero.debug(
+      "[Paper Talk] Stopping audio playback due to user interruption.",
+    );
     for (const source of this.activeSources) {
       try {
         source.stop();

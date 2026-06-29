@@ -288,16 +288,24 @@ export class PaperTalkManager {
             setL10nArgs(JSON.stringify({ status: "Offline" }));
 
             // If the connection closed unexpectedly and we have a resumption handle, attempt to reconnect
-            if (this.isConnected && this.resumptionHandle && !this.isReconnecting) {
+            if (
+              this.isConnected &&
+              this.resumptionHandle &&
+              !this.isReconnecting
+            ) {
               this.isReconnecting = true;
-              Zotero.debug("[Paper Talk] Attempting transparent session resumption in 3 seconds...");
+              Zotero.debug(
+                "[Paper Talk] Attempting transparent session resumption in 3 seconds...",
+              );
               setTimeout(() => {
                 this.isReconnecting = false;
                 if (this.activeBody && item && setL10nArgs) {
-                  this.connect(this.activeBody, item, setL10nArgs).catch((err) => {
-                    Zotero.debug(`[Paper Talk] Reconnection failed: ${err}`);
-                    this.disconnect();
-                  });
+                  this.connect(this.activeBody, item, setL10nArgs).catch(
+                    (err) => {
+                      Zotero.debug(`[Paper Talk] Reconnection failed: ${err}`);
+                      this.disconnect();
+                    },
+                  );
                 }
               }, 3000);
             } else {
@@ -338,7 +346,9 @@ export class PaperTalkManager {
           turnComplete: true,
         });
       } else {
-        Zotero.debug("[Paper Talk] Resuming existing session, skipping initial PDF context sending.");
+        Zotero.debug(
+          "[Paper Talk] Resuming existing session, skipping initial PDF context sending.",
+        );
       }
 
       // Start streaming microphone audio to the session
@@ -388,12 +398,18 @@ export class PaperTalkManager {
   private static handleServerMessage(msg: LiveServerMessage) {
     try {
       // Handle Session Resumption updates
-      const resumptionUpdate = (msg as any).sessionResumptionUpdate ?? (msg as any).SessionResumptionUpdate;
+      const resumptionUpdate =
+        (msg as any).sessionResumptionUpdate ??
+        (msg as any).SessionResumptionUpdate;
       if (resumptionUpdate) {
-        const isResumable = resumptionUpdate.resumable ?? resumptionUpdate.Resumable;
-        const newHandle = resumptionUpdate.newHandle ?? resumptionUpdate.NewHandle;
+        const isResumable =
+          resumptionUpdate.resumable ?? resumptionUpdate.Resumable;
+        const newHandle =
+          resumptionUpdate.newHandle ?? resumptionUpdate.NewHandle;
         if (isResumable && newHandle) {
-          Zotero.debug(`[Paper Talk] Received new session resumption handle: ${newHandle}`);
+          Zotero.debug(
+            `[Paper Talk] Received new session resumption handle: ${newHandle}`,
+          );
           this.resumptionHandle = newHandle;
         }
       }
@@ -402,7 +418,9 @@ export class PaperTalkManager {
       const goAway = (msg as any).goAway ?? (msg as any).GoAway;
       if (goAway) {
         const timeLeft = goAway.timeLeft ?? goAway.TimeLeft ?? "unknown";
-        Zotero.debug(`[Paper Talk] Server sent GoAway. Connection ending in ${timeLeft}. Attempting reconnect...`);
+        Zotero.debug(
+          `[Paper Talk] Server sent GoAway. Connection ending in ${timeLeft}. Attempting reconnect...`,
+        );
         // The current session will be closed by the server soon.
         // We will trigger a reconnection which uses the stored resumptionHandle.
         this.session?.close();
@@ -412,7 +430,8 @@ export class PaperTalkManager {
       if (!serverContent) return;
 
       // Handle user interruption: stop model playback immediately
-      const isInterrupted = serverContent.interrupted ?? (serverContent as any).Interrupted;
+      const isInterrupted =
+        serverContent.interrupted ?? (serverContent as any).Interrupted;
       if (isInterrupted) {
         this.audioProcessor?.stopPlayback();
         this.updateUIState("listening");
