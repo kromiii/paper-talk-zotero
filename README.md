@@ -58,6 +58,9 @@ _(Above: The Paper Talk sidebar section within Zotero's PDF Reader)_
    - _Example query: "Explain the formula on this page." (The AI will know which page you are on)_
 6. Click **Stop Chat** at any time to end the session.
 
+> [!NOTE]
+> **PDF Text Limit:** When starting a chat session, the plugin extracts the full text of the active PDF. To stay within WebSocket payload size guidelines and optimize response latency, the text sent to the Gemini Live API is truncated to the first **50,000 characters** (approximately 8,000 to 10,000 English words). For extremely long journal papers or review articles, the latter parts of the paper (such as appendices and references) may be truncated.
+
 ---
 
 ## 💡 Recommended Usage
