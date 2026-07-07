@@ -125,11 +125,7 @@ export class PaperTalkManager {
 
   private static updateUIState(
     state:
-      | "disconnected"
-      | "connecting"
-      | "connected"
-      | "listening"
-      | "speaking",
+      "disconnected" | "connecting" | "connected" | "listening" | "speaking",
   ) {
     const body = this.activeBody;
     if (!body) return;
